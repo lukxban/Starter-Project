@@ -180,6 +180,88 @@
         pointer-events: none;
       }
 
+      .celebration {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+      }
+
+      .celebration-card {
+        display: grid;
+        gap: 10px;
+        place-items: center;
+        padding: 28px 40px;
+        border-radius: 22px;
+        background: var(--panel);
+        backdrop-filter: blur(16px);
+        box-shadow: 0 18px 60px rgba(0, 0, 0, 0.18);
+        text-align: center;
+        animation: celebrate-pop 1800ms cubic-bezier(0.18, 0.9, 0.32, 1.2) forwards;
+      }
+
+      .celebration-count {
+        font-size: clamp(44px, 9vw, 84px);
+        font-weight: 700;
+        line-height: 1;
+        color: var(--ink);
+      }
+
+      .celebration-label {
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+
+      .confetti {
+        position: fixed;
+        z-index: 19;
+        font-size: 22px;
+        pointer-events: none;
+        will-change: transform, opacity;
+        animation: confetti-fall 1600ms ease-in forwards;
+      }
+
+      @keyframes celebrate-pop {
+        0% {
+          opacity: 0;
+          transform: scale(0.6) translateY(12px);
+        }
+
+        18% {
+          opacity: 1;
+          transform: scale(1.04) translateY(0);
+        }
+
+        70% {
+          opacity: 1;
+          transform: scale(1) translateY(0);
+        }
+
+        100% {
+          opacity: 0;
+          transform: scale(0.96) translateY(-8px);
+        }
+      }
+
+      @keyframes confetti-fall {
+        0% {
+          opacity: 0;
+          transform: translateY(-12vh) rotate(0);
+        }
+
+        12% {
+          opacity: 1;
+        }
+
+        100% {
+          opacity: 0;
+          transform: translateY(82vh) rotate(540deg);
+        }
+      }
+
       @keyframes wiggle {
         0%,
         100% {
@@ -234,8 +316,13 @@
           transition: none;
         }
 
-        .steam {
+        .steam,
+        .confetti {
           display: none;
+        }
+
+        .celebration-card {
+          animation: fade-blip 1800ms ease both !important;
         }
 
         .train.ltr,
@@ -289,9 +376,12 @@
     <script>
       const TRAIN_EMOJIS = ["🚂", "🚃", "🚅", "🚋", "🚄"];
       const PUFF_CHARS = ["·", "°", "・", "∘"];
+      const CONFETTI_CHARS = ["🎉", "🎊", "✨", "🚂", "🎈", "⭐"];
       const LANE_COUNT = 5;
       const DISPATCH_THROTTLE_MS = 120;
       const PUFF_COUNT = 4;
+      const CONFETTI_COUNT = 24;
+      const MILESTONE_EVERY = 10;
       const MIN_DURATION_MS = 4500;
       const MAX_DURATION_MS = 7500;
 
@@ -336,6 +426,38 @@
 
       function removeNode(event) {
         event.currentTarget.remove();
+      }
+
+      function celebrateMilestone(total) {
+        const overlay = document.createElement("div");
+        overlay.className = "celebration";
+
+        const card = document.createElement("div");
+        card.className = "celebration-card";
+
+        const countEl = document.createElement("div");
+        countEl.className = "celebration-count";
+        countEl.textContent = `${total} 🚂`;
+
+        const labelEl = document.createElement("div");
+        labelEl.className = "celebration-label";
+        labelEl.textContent = `${total} pociągów wysłanych!`;
+
+        card.append(countEl, labelEl);
+        card.addEventListener("animationend", removeNode, { once: true });
+        overlay.append(card);
+
+        for (let i = 0; i < CONFETTI_COUNT; i += 1) {
+          const piece = document.createElement("span");
+          piece.className = "confetti";
+          piece.textContent = pick(CONFETTI_CHARS);
+          piece.style.left = `${Math.random() * 100}vw`;
+          piece.style.animationDelay = `${Math.random() * 300}ms`;
+          piece.addEventListener("animationend", removeNode, { once: true });
+          overlay.append(piece);
+        }
+
+        dispatcher.append(overlay);
       }
 
       function createSteam(train, delay) {
@@ -391,6 +513,10 @@
         hero.classList.add("dispatched");
         updateCounter();
         playChoo();
+
+        if (count % MILESTONE_EVERY === 0) {
+          celebrateMilestone(count);
+        }
 
         for (let i = 0; i < PUFF_COUNT; i += 1) {
           createSteam(train, (durationMs / (PUFF_COUNT + 1)) * (i + 1));
